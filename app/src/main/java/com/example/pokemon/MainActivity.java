@@ -2,6 +2,7 @@ package com.example.pokemon;
 
 import android.content.Context; // Context をインポート
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable; // Editable をインポート
 import android.text.TextWatcher; // TextWatcher をインポート
@@ -28,9 +29,12 @@ import com.example.pokemon.PokemonCatalog.Pokemon;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -46,9 +50,10 @@ public class MainActivity extends AppCompatActivity {
     private AppUpdater updater;
 
     private static final String SELECTED_TYPES = "selectedTypes";
-    private static final String SELECTED_GAME = "selectedGame";
+    private static final String LEGACY_SELECTED_GAME = "selectedGame";
+    private static final String SELECTED_GAMES = "selectedGames";
     private PokemonCatalog catalog;
-    private Game selectedGame;
+    private Set<Game> selectedGames;
     private List<Pokemon> filteredPokemon;
 
     // --- データ ---
@@ -90,9 +95,13 @@ public class MainActivity extends AppCompatActivity {
         addTypeIconsToGrid(); // タイプアイコン表示
 
         catalog = PokemonCatalog.get(this);
-        String savedGame = getPreferences(MODE_PRIVATE).getString(SELECTED_GAME, PokemonCatalog.ALL_GAMES);
-        setGame(catalog.game(savedGame));
-        if (filteredPokemon.isEmpty()) {
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        Set<String> savedGames = preferences.getStringSet(SELECTED_GAMES, null);
+        if (savedGames == null) {
+            savedGames = Collections.singleton(preferences.getString(LEGACY_SELECTED_GAME, null));
+        }
+        setGames(catalog.gamesForIds(savedGames));
+        if (catalog.pokemonIn(Collections.emptySet()).isEmpty()) {
             pokemonSearchButton.setEnabled(false);
             gameFilterButton.setEnabled(false);
             Toast.makeText(this, R.string.pokedex_load_error, Toast.LENGTH_LONG).show();
@@ -188,7 +197,8 @@ public class MainActivity extends AppCompatActivity {
                 if (selectedTypes.size() > 1) {
                     intent.putExtra("TYPE2", selectedTypes.get(1));
                 }
-                intent.putExtra(PokemonCatalog.GAME_EXTRA, selectedGame.id);
+                intent.putStringArrayListExtra(PokemonCatalog.GAMES_EXTRA,
+                        PokemonCatalog.idsForGames(selectedGames));
                 startActivity(intent);
             } else {
                 Toast.makeText(this, "タイプを選択してください", Toast.LENGTH_SHORT).show();
@@ -238,33 +248,21 @@ public class MainActivity extends AppCompatActivity {
     private void showGameFilter() {
         hideKeyboard();
         pokemonSearchAutoCompleteTextView.dismissDropDown();
-        List<Game> games = catalog.games();
-        String[] names = new String[games.size()];
-        for (int i = 0; i < games.size(); i++) {
-            names[i] = games.get(i).name;
-        }
-        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this)
-                .setTitle(R.string.game_filter_title)
-                .setSingleChoiceItems(names, games.indexOf(selectedGame), (dialog, position) -> {
-                    selectGame(games.get(position));
-                    dialog.dismiss();
-                });
-        if (!PokemonCatalog.ALL_GAMES.equals(selectedGame.id)) {
-            dialogBuilder.setNeutralButton(R.string.clear_game_filter,
-                    (dialog, position) -> selectGame(catalog.game(PokemonCatalog.ALL_GAMES)));
-        }
-        dialogBuilder.show();
+        GameFilterDialog.show(this, getString(R.string.game_filter_title), catalog.games(),
+                selectedGames, this::selectGames);
     }
 
-    private void selectGame(Game game) {
-        setGame(game);
-        getPreferences(MODE_PRIVATE).edit().putString(SELECTED_GAME, game.id).apply();
+    private void selectGames(Set<Game> games) {
+        Set<String> ids = new HashSet<>(PokemonCatalog.idsForGames(games));
+        setGames(catalog.gamesForIds(ids));
+        getPreferences(MODE_PRIVATE).edit().putStringSet(SELECTED_GAMES, ids).apply();
     }
 
-    private void setGame(Game game) {
-        selectedGame = game;
-        filteredPokemon = catalog.pokemonIn(game);
-        gameFilterButton.setText(getString(R.string.selected_game_filter, game.name, filteredPokemon.size()));
+    private void setGames(Set<Game> games) {
+        selectedGames = games;
+        filteredPokemon = catalog.pokemonIn(games);
+        gameFilterButton.setText(getString(R.string.selected_game_filter,
+                GameFilterDialog.label(this, games), filteredPokemon.size()));
         pokemonSearchAutoCompleteTextView.setAdapter(new PokemonNameAdapter(this, filteredPokemon));
     }
 
@@ -330,15 +328,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showPokemonList(List<Pokemon> pokemon, String query) {
+        if (pokemon.isEmpty()) {
+            Toast.makeText(this, R.string.no_matching_pokemon, Toast.LENGTH_SHORT).show();
+            return;
+        }
         ListView list = new ListView(this);
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(selectedGame.name)
+                .setTitle(GameFilterDialog.label(this, selectedGames))
                 .setView(list)
                 .create();
-        list.setAdapter(new PokemonListAdapter(this, pokemon, selectedGame, game -> {
-            if (game == selectedGame) return;
+        list.setAdapter(new PokemonListAdapter(this, pokemon, selectedGames, games -> {
+            if (games.equals(selectedGames)) return;
             dialog.dismiss();
-            selectGame(game);
+            selectGames(games);
             showPokemonList(matchingPokemon(query), query);
         }));
         list.setOnItemClickListener((parent, view, position, id) -> {

@@ -13,14 +13,17 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 final class PokemonCatalog {
-    static final String ALL_GAMES = "all";
+    static final String GAMES_EXTRA = "GAMES";
     static final String GAME_EXTRA = "GAME";
     private static PokemonCatalog instance;
 
@@ -43,7 +46,6 @@ final class PokemonCatalog {
                 }
                 JSONObject root = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
                 List<Game> games = new ArrayList<>();
-                games.add(new Game(ALL_GAMES, context.getString(R.string.all_games)));
                 Map<String, Game> gamesById = new HashMap<>();
                 JSONArray gameRows = root.getJSONArray("games");
                 for (int i = 0; i < gameRows.length(); i++) {
@@ -61,9 +63,7 @@ final class PokemonCatalog {
                         Collections.unmodifiableList(pokemon));
             } catch (IOException | JSONException error) {
                 Log.e("PokemonCatalog", "Could not load the bundled Pokédex", error);
-                return new PokemonCatalog(
-                        Collections.singletonList(new Game(ALL_GAMES, context.getString(R.string.all_games))),
-                        Collections.emptyList());
+                return new PokemonCatalog(Collections.emptyList(), Collections.emptyList());
             }
         }
         return instance;
@@ -73,18 +73,25 @@ final class PokemonCatalog {
         return games;
     }
 
-    Game game(String id) {
+    Set<Game> gamesForIds(Collection<String> ids) {
+        Set<Game> result = new LinkedHashSet<>();
         for (Game game : games) {
-            if (game.id.equals(id)) return game;
+            if (ids.contains(game.id)) result.add(game);
         }
-        return games.get(0);
+        return result;
     }
 
-    List<Pokemon> pokemonIn(Game game) {
-        if (ALL_GAMES.equals(game.id)) return pokemon;
+    static ArrayList<String> idsForGames(Collection<Game> games) {
+        ArrayList<String> ids = new ArrayList<>(games.size());
+        for (Game game : games) ids.add(game.id);
+        return ids;
+    }
+
+    List<Pokemon> pokemonIn(Set<Game> selectedGames) {
+        if (selectedGames.isEmpty()) return pokemon;
         List<Pokemon> result = new ArrayList<>();
         for (Pokemon entry : pokemon) {
-            if (entry.games.contains(game)) result.add(entry);
+            if (!Collections.disjoint(entry.games, selectedGames)) result.add(entry);
         }
         return result;
     }

@@ -13,19 +13,20 @@ import com.example.pokemon.PokemonCatalog.Game;
 import com.example.pokemon.PokemonCatalog.Pokemon;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 final class PokemonListAdapter extends ArrayAdapter<Pokemon> {
     private final LayoutInflater inflater;
-    private final Game selectedGame;
-    private final Consumer<Game> onSelectGame;
+    private final Set<Game> selectedGames;
+    private final Consumer<Set<Game>> onSelectGames;
 
-    PokemonListAdapter(Context context, List<Pokemon> pokemon, Game selectedGame,
-                       Consumer<Game> onSelectGame) {
+    PokemonListAdapter(Context context, List<Pokemon> pokemon, Set<Game> selectedGames,
+                       Consumer<Set<Game>> onSelectGames) {
         super(context, R.layout.list_item_pokedex, pokemon);
         inflater = LayoutInflater.from(context);
-        this.selectedGame = selectedGame;
-        this.onSelectGame = onSelectGame;
+        this.selectedGames = selectedGames;
+        this.onSelectGames = onSelectGames;
     }
 
     @NonNull
@@ -35,7 +36,7 @@ final class PokemonListAdapter extends ArrayAdapter<Pokemon> {
         Pokemon pokemon = getItem(position);
         TextView name = row.findViewById(R.id.pokedexEntry);
         name.setText(getContext().getString(R.string.pokemon_list_entry, pokemon.number, pokemon.name));
-        PokemonGameTag.bind(row, pokemon, selectedGame, onSelectGame);
+        PokemonGameTag.bind(row, pokemon, selectedGames, onSelectGames);
         return row;
     }
 }

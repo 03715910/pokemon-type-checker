@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ResultActivity extends AppCompatActivity {
 
@@ -41,7 +42,7 @@ public class ResultActivity extends AppCompatActivity {
     private ImageView pokemonExpandIcon;
 
     private PokemonCatalog catalog;
-    private Game selectedGame;
+    private Set<Game> selectedGames;
 
     private static class TypeResult {
         final String attackType;
@@ -63,9 +64,13 @@ public class ResultActivity extends AppCompatActivity {
         displayDefenseTypes();
         calculateAndDisplayResults();
         catalog = PokemonCatalog.get(this);
-        selectedGame = catalog.game(intent.getStringExtra(PokemonCatalog.GAME_EXTRA));
+        List<String> gameIds = intent.getStringArrayListExtra(PokemonCatalog.GAMES_EXTRA);
+        if (gameIds == null) {
+            gameIds = Collections.singletonList(intent.getStringExtra(PokemonCatalog.GAME_EXTRA));
+        }
+        selectedGames = catalog.gamesForIds(gameIds);
         TextView gameName = findViewById(R.id.resultGameName);
-        gameName.setText(selectedGame.name);
+        gameName.setText(GameFilterDialog.label(this, selectedGames));
         setupClickListeners();
     }
 
@@ -111,7 +116,7 @@ public class ResultActivity extends AppCompatActivity {
         }
 
         Map<Integer, List<Pokemon>> groups = new LinkedHashMap<>();
-        for (Pokemon pokemon : catalog.pokemonIn(selectedGame)) {
+        for (Pokemon pokemon : catalog.pokemonIn(selectedGames)) {
             if (superEffectiveTypes.contains(pokemon.type1) || superEffectiveTypes.contains(pokemon.type2)) {
                 groups.computeIfAbsent(pokemon.evolutionChain, key -> new ArrayList<>()).add(pokemon);
             }
@@ -119,7 +124,7 @@ public class ResultActivity extends AppCompatActivity {
 
         if (groups.isEmpty()) {
             TextView emptyView = new TextView(this);
-            emptyView.setText(catalog.pokemonIn(catalog.game(PokemonCatalog.ALL_GAMES)).isEmpty()
+            emptyView.setText(catalog.pokemonIn(Collections.emptySet()).isEmpty()
                     ? R.string.pokedex_load_error : R.string.no_matching_pokemon);
             emptyView.setPadding(16, 16, 16, 16);
             pokemonContainer.addView(emptyView);
@@ -159,7 +164,7 @@ public class ResultActivity extends AppCompatActivity {
         TextView name = row.findViewById(R.id.pokemonNameTextView);
         LinearLayout types = row.findViewById(R.id.pokemonTypesContainer);
         name.setText(pokemon.name);
-        PokemonGameTag.bind(row, pokemon, selectedGame, null);
+        PokemonGameTag.bind(row, pokemon, selectedGames, null);
         addTypeIconToView(types, pokemon.type1);
         addTypeIconToView(types, pokemon.type2);
         container.addView(row);

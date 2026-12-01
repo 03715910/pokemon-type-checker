@@ -2,7 +2,8 @@
     <string name="app_name">POKEMON</string>
     <string name="all_games">すべてのポケモン</string>
     <string name="game_filter_title">作品の図鑑で絞り込む</string>
-    <string name="clear_game_filter">絞り込みを解除</string>
+    <string name="clear_game_filter">すべて外す</string>
+    <string name="apply_game_filter">適用</string>
     <string name="selected_game_filter">%1$s（%2$d件）</string>
     <string name="pokemon_search_hint">名前・全国図鑑番号</string>
     <string name="pokemon_browse">一覧</string>
