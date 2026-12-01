@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">POKEMON</string>
+    <string name="all_games">すべてのポケモン</string>
+    <string name="game_filter_title">作品の図鑑で絞り込む</string>
+    <string name="clear_game_filter">絞り込みを解除</string>
+    <string name="selected_game_filter">%1$s（%2$d件）</string>
+    <string name="pokemon_search_hint">名前・全国図鑑番号</string>
+    <string name="pokemon_browse">一覧</string>
+    <string name="pokemon_search">検索</string>
+    <string name="pokemon_list_entry">No. %1$d　%2$s</string>
+    <string name="pokemon_not_found">「%1$s」はこの図鑑に見つかりませんでした</string>
+    <string name="pokemon_types_set">%1$sのタイプを設定しました</string>
+    <string name="no_matching_pokemon">該当するポケモンがいません</string>
+    <string name="pokedex_load_error">ポケモン図鑑を読み込めませんでした</string>
+    <string name="update_check">更新を確認</string>
+    <string name="update_available">アップデートがあります</string>
+    <string name="update_details">最新版 %1$s（%2$.1f MB）\n\n%3$s</string>
+    <string name="update_download">ダウンロードして更新</string>
+    <string name="update_later">あとで</string>
+    <string name="update_downloading">アップデートをダウンロード</string>
+    <string name="update_verifying">ダウンロード後に署名を確認します。</string>
+    <string name="update_permission_title">初回のみ許可が必要です</string>
+    <string name="update_permission_message">設定でこのアプリからのインストールを許可すると、更新の確認に進めます。</string>
+    <string name="update_open_settings">設定を開く</string>
+    <string name="update_failed">アップデートできませんでした</string>
+    <string name="update_up_to_date">最新版を使用しています</string>
+    <string name="update_check_failed">GitHubから更新情報を取得できませんでした。</string>
+    <string name="update_download_failed">更新ファイルの取得または検証に失敗しました。通信状況を確認して、もう一度お試しください。</string>
+    <string name="update_settings_failed">Androidの許可設定を開けませんでした。</string>
+    <string name="update_install_failed">Androidのインストール画面を開けませんでした。</string>
+    <string name="update_open_releases">GitHubで確認</string>
+</resources>
