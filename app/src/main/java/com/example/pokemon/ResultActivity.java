@@ -159,6 +159,7 @@ public class ResultActivity extends AppCompatActivity {
         TextView name = row.findViewById(R.id.pokemonNameTextView);
         LinearLayout types = row.findViewById(R.id.pokemonTypesContainer);
         name.setText(pokemon.name);
+        PokemonGameTag.bind(row, pokemon, selectedGame, null);
         addTypeIconToView(types, pokemon.type1);
         addTypeIconToView(types, pokemon.type2);
         container.addView(row);

@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.Toast; // Toast をインポート
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -296,19 +297,17 @@ public class MainActivity extends AppCompatActivity {
         String query = PokemonCatalog.normalize(input);
         hideKeyboard();
         pokemonSearchAutoCompleteTextView.dismissDropDown();
+        List<Pokemon> matches = matchingPokemon(query);
         if (query.isEmpty()) {
-            showPokemonList(filteredPokemon);
+            showPokemonList(matches, query);
             return;
         }
 
-        int number = PokemonCatalog.nationalNumber(query);
-        List<Pokemon> matches = new ArrayList<>();
-        for (Pokemon pokemon : filteredPokemon) {
+        for (Pokemon pokemon : matches) {
             if (pokemon.isNamed(query)) {
                 selectPokemon(pokemon);
                 return;
             }
-            if (pokemon.matches(query, number)) matches.add(pokemon);
         }
 
         if (matches.size() == 1) {
@@ -316,20 +315,37 @@ public class MainActivity extends AppCompatActivity {
         } else if (matches.isEmpty()) {
             Toast.makeText(this, getString(R.string.pokemon_not_found, input.trim()), Toast.LENGTH_SHORT).show();
         } else {
-            showPokemonList(matches);
+            showPokemonList(matches, query);
         }
     }
 
-    private void showPokemonList(List<Pokemon> pokemon) {
-        String[] names = new String[pokemon.size()];
-        for (int i = 0; i < pokemon.size(); i++) {
-            Pokemon entry = pokemon.get(i);
-            names[i] = getString(R.string.pokemon_list_entry, entry.number, entry.name);
+    private List<Pokemon> matchingPokemon(String query) {
+        if (query.isEmpty()) return filteredPokemon;
+        int number = PokemonCatalog.nationalNumber(query);
+        List<Pokemon> matches = new ArrayList<>();
+        for (Pokemon pokemon : filteredPokemon) {
+            if (pokemon.matches(query, number)) matches.add(pokemon);
         }
-        new AlertDialog.Builder(this)
+        return matches;
+    }
+
+    private void showPokemonList(List<Pokemon> pokemon, String query) {
+        ListView list = new ListView(this);
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(selectedGame.name)
-                .setItems(names, (dialog, position) -> selectPokemon(pokemon.get(position)))
-                .show();
+                .setView(list)
+                .create();
+        list.setAdapter(new PokemonListAdapter(this, pokemon, selectedGame, game -> {
+            if (game == selectedGame) return;
+            dialog.dismiss();
+            selectGame(game);
+            showPokemonList(matchingPokemon(query), query);
+        }));
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            dialog.dismiss();
+            selectPokemon(pokemon.get(position));
+        });
+        dialog.show();
     }
 
     private void selectPokemon(Pokemon pokemon) {

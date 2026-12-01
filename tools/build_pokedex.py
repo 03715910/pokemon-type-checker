@@ -1,17 +1,25 @@
-"""Build the offline catalog from a pinned PokéAPI CSV snapshot."""
+"""Build the offline catalog from PokéAPI CSVs or the editable 全国図鑑 sheet."""
 
 import argparse
 from collections import defaultdict
+from contextlib import closing
 import csv
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from unicodedata import normalize
 from urllib.request import urlopen
 
 
 REVISION = "de6760be38b60a3024f1d9054330ff265f0dc619"
 CSV_URL = f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{REVISION}/data/v2/csv"
+SOURCE = f"https://github.com/PokeAPI/pokeapi/tree/{REVISION}/data/v2/csv"
 ASSET = Path(__file__).resolve().parents[1] / "app/src/main/assets/pokedex.json"
+WORKBOOK_COLUMNS = ("図鑑番号", "名前", "タイプ1", "タイプ2", "種類", "掲載作品")
+TYPE_NAMES = frozenset((
+    "ノーマル", "ほのお", "みず", "でんき", "くさ", "こおり", "かくとう", "どく", "じめん",
+    "ひこう", "エスパー", "むし", "いわ", "ゴースト", "ドラゴン", "あく", "はがね", "フェアリー",
+))
 
 # Each entry uses PokéAPI version-group IDs and the game's regional Pokédex IDs.
 # Expansion passes are covered by the same filter as their base game.
@@ -176,23 +184,107 @@ def build(directory):
         actual = {record["図鑑番号"] for record in records if key in record["作品"]}
         assert actual == expected, (key, actual ^ expected)
 
+    return catalog_with(records)
+
+
+def catalog_with(records):
     return {
-        "source": f"https://github.com/PokeAPI/pokeapi/tree/{REVISION}/data/v2/csv",
+        "source": SOURCE,
         "games": [{"id": key, "name": name} for key, name, _, _ in GAMES],
         "pokemon": records,
     }
 
 
+def build_from_workbook(path):
+    try:
+        from openpyxl import load_workbook
+    except ImportError as exc:
+        raise ValueError("Excel import requires openpyxl. Install it with: python -m pip install openpyxl") from exc
+
+    game_ids = {name: key for key, name, _, _ in GAMES}
+    records = []
+    names_seen = set()
+    with closing(load_workbook(path, read_only=True, data_only=True)) as workbook:
+        if "全国図鑑" not in workbook.sheetnames:
+            raise ValueError("全国図鑑シートが見つかりません。")
+        rows = iter(workbook["全国図鑑"].values)
+        header = next(rows, ())
+        if any(header.count(column) != 1 for column in WORKBOOK_COLUMNS):
+            raise ValueError("全国図鑑シートの見出しを確認してください。 " + "、".join(WORKBOOK_COLUMNS))
+        positions = [header.index(column) for column in WORKBOOK_COLUMNS]
+
+        for line, row in enumerate(rows, start=2):
+            values = [row[index] if index < len(row) else None for index in positions]
+            if all(value is None or value == "" for value in values):
+                continue
+            number, name, type1, type2, evolution, games = [
+                value.strip() if isinstance(value, str) else value for value in values
+            ]
+            location = f"全国図鑑 {line}行目"
+            if type(number) is not int or not 1 <= number <= 9999:
+                raise ValueError(f"{location}の図鑑番号は1〜9999の整数を入力してください。")
+            if not isinstance(name, str) or not name:
+                raise ValueError(f"{location}の名前を入力してください。")
+            search_name = normalize("NFKC", name).casefold()
+            if search_name in names_seen:
+                raise ValueError(f"{location}の名前「{name}」が重複しています。")
+            names_seen.add(search_name)
+            if type1 not in TYPE_NAMES or (type2 not in (None, "") and type2 not in TYPE_NAMES):
+                raise ValueError(f"{location}のタイプを確認してください。")
+            if type(evolution) is not int or evolution < 1:
+                raise ValueError(f"{location}の種類には正の整数を入力してください。")
+            if games is not None and not isinstance(games, str):
+                raise ValueError(f"{location}の掲載作品を文字列で入力してください。")
+
+            titles = dict.fromkeys(part.strip() for part in (games or "").split("/") if part.strip())
+            unknown = [title for title in titles if title not in game_ids]
+            if unknown:
+                raise ValueError(f"{location}に未登録の作品タグがあります。 " + "、".join(unknown))
+            records.append({
+                "図鑑番号": number,
+                "名前": name,
+                "タイプ1": type1,
+                "タイプ2": type2 or None,
+                "種類": evolution,
+                "作品": [game_ids[title] for title in titles],
+            })
+
+    if not records:
+        raise ValueError("全国図鑑シートにポケモンの行がありません。")
+    records.sort(key=lambda record: record["図鑑番号"])
+    return catalog_with(records)
+
+
+def write_catalog(path, catalog):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(catalog, output, ensure_ascii=False, indent=2)
+            output.write("\n")
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, required=True, help="Directory for source CSV files")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--cache", type=Path, help="Directory for source CSV files")
+    source.add_argument("--workbook", type=Path, help="Path to the Excel file containing 全国図鑑")
     parser.add_argument("--output", type=Path, default=ASSET)
     args = parser.parse_args()
-    args.cache.mkdir(parents=True, exist_ok=True)
-    catalog = build(args.cache)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8", newline="\n") as file:
-        file.write(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n")
+    try:
+        if args.workbook:
+            catalog = build_from_workbook(args.workbook)
+        else:
+            args.cache.mkdir(parents=True, exist_ok=True)
+            catalog = build(args.cache)
+        write_catalog(args.output, catalog)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     print(f"{len(catalog['pokemon'])} rows, {len(catalog['games'])} filters: {args.output}")
 
 

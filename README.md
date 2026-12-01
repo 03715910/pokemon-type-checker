@@ -10,6 +10,12 @@
 
 アプリは[同梱の全国図鑑](app/src/main/assets/pokedex.json)をオフラインで読み込みます。[PokéAPI](https://github.com/PokeAPI/pokeapi)のデータから再生成するには、`python tools/build_pokedex.py --cache build/pokedex-cache` を実行します。作品フィルターの基準は各作品の図鑑掲載です。相性計算は現行の18タイプに対応します。
 
+`ganbaro.xlsx` の「全国図鑑」で「掲載作品」を編集すると、同じ作品タグを一覧表示と絞り込みに使えます。複数の作品名は ` / ` で区切り、アプリの絞り込みと同じ作品名を入力します。Excelを反映するときは、`openpyxl` の入ったPythonで次を実行してからアプリをビルドします。
+
+```powershell
+python tools/build_pokedex.py --workbook "$env:USERPROFILE/Hobby/ganbaro.xlsx"
+```
+
 [旧Z-A図鑑](data/ganbaro.json)は、`03715910/virtual-Reality` のコミット `046f03e` から移管したExcel由来のデータです。
 
 ## リリース

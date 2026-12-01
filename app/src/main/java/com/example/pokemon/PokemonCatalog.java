@@ -14,10 +14,10 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
 final class PokemonCatalog {
     static final String ALL_GAMES = "all";
@@ -44,15 +44,18 @@ final class PokemonCatalog {
                 JSONObject root = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
                 List<Game> games = new ArrayList<>();
                 games.add(new Game(ALL_GAMES, context.getString(R.string.all_games)));
+                Map<String, Game> gamesById = new HashMap<>();
                 JSONArray gameRows = root.getJSONArray("games");
                 for (int i = 0; i < gameRows.length(); i++) {
                     JSONObject row = gameRows.getJSONObject(i);
-                    games.add(new Game(row.getString("id"), row.getString("name")));
+                    Game game = new Game(row.getString("id"), row.getString("name"));
+                    games.add(game);
+                    gamesById.put(game.id, game);
                 }
                 List<Pokemon> pokemon = new ArrayList<>();
                 JSONArray pokemonRows = root.getJSONArray("pokemon");
                 for (int i = 0; i < pokemonRows.length(); i++) {
-                    pokemon.add(new Pokemon(pokemonRows.getJSONObject(i)));
+                    pokemon.add(new Pokemon(pokemonRows.getJSONObject(i), gamesById));
                 }
                 instance = new PokemonCatalog(Collections.unmodifiableList(games),
                         Collections.unmodifiableList(pokemon));
@@ -81,7 +84,7 @@ final class PokemonCatalog {
         if (ALL_GAMES.equals(game.id)) return pokemon;
         List<Pokemon> result = new ArrayList<>();
         for (Pokemon entry : pokemon) {
-            if (entry.games.contains(game.id)) result.add(entry);
+            if (entry.games.contains(game)) result.add(entry);
         }
         return result;
     }
@@ -116,9 +119,9 @@ final class PokemonCatalog {
         final String type1;
         final String type2;
         final int evolutionChain;
-        private final Set<String> games = new HashSet<>();
+        final List<Game> games;
 
-        Pokemon(JSONObject row) throws JSONException {
+        Pokemon(JSONObject row, Map<String, Game> gamesById) throws JSONException {
             name = row.getString("名前");
             searchName = normalize(name);
             regionalName = regionalName(searchName);
@@ -126,10 +129,13 @@ final class PokemonCatalog {
             type1 = row.getString("タイプ1");
             type2 = row.isNull("タイプ2") ? null : row.getString("タイプ2");
             evolutionChain = row.getInt("種類");
+            List<Game> listedGames = new ArrayList<>();
             JSONArray gameIds = row.getJSONArray("作品");
             for (int i = 0; i < gameIds.length(); i++) {
-                games.add(gameIds.getString(i));
+                Game game = gamesById.get(gameIds.getString(i));
+                if (game != null) listedGames.add(game);
             }
+            games = Collections.unmodifiableList(listedGames);
         }
 
         boolean matches(String query, int queryNumber) {

@@ -8,6 +8,10 @@
     <string name="pokemon_browse">一覧</string>
     <string name="pokemon_search">検索</string>
     <string name="pokemon_list_entry">No. %1$d　%2$s</string>
+    <string name="pokemon_game_tag_more">%1$s　ほか%2$d作品</string>
+    <string name="pokemon_games_unlisted">掲載作品未登録</string>
+    <string name="pokemon_game_tags_title">%1$s\n掲載作品</string>
+    <string name="close">閉じる</string>
     <string name="pokemon_not_found">「%1$s」はこの図鑑に見つかりませんでした</string>
     <string name="pokemon_types_set">%1$sのタイプを設定しました</string>
     <string name="no_matching_pokemon">該当するポケモンがいません</string>
